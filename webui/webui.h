@@ -79,11 +79,19 @@ public:
     /// Stop serving the page
     void Stop();
 
+    /// Set the colors of the pages opened from now on. Call it from
+    /// SetColorScheme() of the plugin.
+    ///
+    /// \param scheme The PI_ColorScheme of OpenCPN
+    void SetColorScheme(int scheme) { m_scheme = scheme; }
+
 private:
     /// What a single server session serves
     struct Session {
         /// Unguessable path prefix, other applications can reach our port too
         std::string prefix;
+        /// The page with its theme set
+        std::string page;
         /// Description of the form
         std::string form;
         /// Additional JavaScript
@@ -118,6 +126,8 @@ private:
     /// \return true if readable, false on timeout, error or when stopping
     bool WaitReadable(int fd, int timeout_ms) const;
 
+    /// Color scheme of OpenCPN
+    int m_scheme = 0;
     /// Server thread
     std::thread m_thread;
     /// Set to make the server thread finish

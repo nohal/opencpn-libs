@@ -35,6 +35,9 @@ In the plugin, with `webui::Page m_page;` as a member:
   for each save.
 - Call `Stop()` and `DeletePendingEvents()` in `DeInit()` before deleting
   anything the callback uses.
+- Pass the color scheme on in `SetColorScheme()` of the plugin with
+  `m_page.SetColorScheme(cs)`. The page is then light by day, dark at dusk and dim
+  without blue at night. The dark mode of Android is not used.
 - All texts are UTF-8. Use any JSON library.
 - To get the texts of the page translated, add
   `opencpn-libs/webui/webui.cpp` to `po/POTFILES.in`.
@@ -106,6 +109,8 @@ Optional parts of the form:
   `change(value)` stores the new value.
 - `fieldsFor(fields, item, list)`, if set, returns the fields to show for a list item.
 - `data`: `data` of the form
+- Use the colors of the page, for example `var(--text)`, `--dim`, `--card`, `--line`,
+  `--accent` and `--danger`, they follow the color scheme.
 - `el(tag, properties, ...children)` creates an element. Texts are never interpreted as
   HTML, do not use `innerHTML`: names often come from the network.
 - `dialog(title, content, [[label, class, function], ...])` shows a dialog.

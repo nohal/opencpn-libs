@@ -1,20 +1,25 @@
 <!DOCTYPE html>
-<html>
+<html data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title></title>
 <style>
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #f3f4f6; --card: #fff; --text: #15181d; --dim: #5b6470;
   --line: #d9dde3; --accent: #0b5cad; --on-accent: #fff; --danger: #b3261e;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #101316; --card: #1b2025; --text: #e8eaed; --dim: #a0a8b2;
-    --line: #333a42; --accent: #8abfff; --on-accent: #08243f; --danger: #ffb4ab;
-  }
+:root[data-theme=dusk] {
+  color-scheme: dark;
+  --bg: #101316; --card: #1b2025; --text: #e8eaed; --dim: #a0a8b2;
+  --line: #333a42; --accent: #8abfff; --on-accent: #08243f; --danger: #ffb4ab;
+}
+/* Dim and without blue to preserve the night vision */
+:root[data-theme=night] {
+  color-scheme: dark;
+  --bg: #000; --card: #0c0908; --text: #a68b78; --dim: #8c7463;
+  --line: #33291f; --accent: #5a2c18; --on-accent: #c49a80; --danger: #b8584a;
 }
 * { box-sizing: border-box; }
 body {
@@ -54,7 +59,14 @@ button, input, select {
 input:not([type=checkbox]):not([type=color]), select {
   flex: 1; width: 100%; min-width: 0;
 }
-input[type=checkbox] { width: 28px; min-width: 28px; accent-color: var(--accent); }
+/* Older web views do not support accent-color */
+input[type=checkbox] {
+  appearance: none; display: grid; place-content: center; flex: none; margin: 0;
+  width: 28px; min-width: 28px; height: 28px; min-height: 28px; padding: 0;
+  border: 2px solid var(--dim); border-radius: 6px;
+}
+input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+input[type=checkbox]:checked::before { content: '✓'; color: var(--on-accent); font-weight: bold; }
 input[type=color] { flex: none; width: 64px; padding: 4px; }
 button { cursor: pointer; }
 button:disabled { opacity: .35; }
@@ -137,6 +149,20 @@ const webui = window.webui = { types: {}, fieldsFor: null, data: {} };
     d.showModal();
     return d;
   };
+
+  // Android draws the lists of drop-downs white, use our dialog in the dark
+  document.addEventListener('mousedown', (e) => {
+    const s = e.target.closest('select');
+    if (!s || document.documentElement.dataset.theme === 'light') return;
+    e.preventDefault();
+    const d = W.dialog(s.getAttribute('aria-label') || '', [...s.options].map((o, i) =>
+      el('button', { className: `wide${i === s.selectedIndex ? ' primary' : ''}`, onclick: () => {
+        d.close();
+        if (i === s.selectedIndex) return;
+        s.selectedIndex = i;
+        s.dispatchEvent(new Event('change'));
+      } }, o.label)), [[W.t('Cancel'), '']]);
+  });
 
   const text = () => JSON.stringify(form.values);
   const status = () => {

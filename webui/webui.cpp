@@ -98,6 +98,22 @@ namespace {
         return json + "}";
     }
 
+    /// Get the page in the colors matching OpenCPN
+    ///
+    /// \param scheme Value of PI_ColorScheme, this library does not depend on
+    /// the plugin API
+    /// \return The page
+    std::string ThemedPage(int scheme)
+    {
+        static const std::string light = "data-theme=\"light\"";
+        std::string page = kPage;
+        if (scheme == 2 || scheme == 3) {
+            page.replace(page.find(light), light.size(),
+                scheme == 2 ? "data-theme=\"dusk\"" : "data-theme=\"night\"");
+        }
+        return page;
+    }
+
     /// Send a complete response
     ///
     /// \param fd Connected socket
@@ -226,8 +242,8 @@ std::string Page::Start(const std::string& form, const std::string& extra_js,
         return {};
     }
     std::random_device random;
-    Session session { "/", form, extra_js, Strings(), "null",
-        std::move(on_save), std::move(on_query) };
+    Session session { "/", ThemedPage(m_scheme), form, extra_js, Strings(),
+        "null", std::move(on_save), std::move(on_query) };
     for (int i = 0; i < 32; ++i) {
         session.prefix += "0123456789abcdef"[random() % 16];
     }
@@ -359,7 +375,7 @@ void Page::Handle(int fd, Session& session)
             == 0;
     };
     if (is("GET", "")) {
-        Reply(fd, "200 OK", "text/html", kPage);
+        Reply(fd, "200 OK", "text/html", session.page);
     } else if (is("GET", "form.json")) {
         Reply(fd, "200 OK", "application/json", session.form);
     } else if (is("GET", "saved.json")) {
