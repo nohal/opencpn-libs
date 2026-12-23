@@ -83,8 +83,12 @@ Options of a `list`:
   of the value holding the type, `variants` maps the types to
   `{ "label", "fields", "defaults" }`.
 
+A field without a `label` uses the whole width.
+
 Optional parts of the form:
 
+- `autosave`: true to save changes when the page is closed without offering _Save_ and
+  _Discard_, for pages which are not about settings
 - `open`: indexes of the items to open, for example `[0, 2]` for the third item of the
   list in the first item of the first list
 - `data`: anything the extra JavaScript needs
@@ -105,6 +109,11 @@ Optional parts of the form:
   HTML, do not use `innerHTML`: names often come from the network.
 - `dialog(title, content, [[label, class, function], ...])` shows a dialog.
 - `refresh()` draws the screen again.
+- `query(question)` asks the plugin while the page is open. Returns a promise of the
+  answer of `on_query`, the fourth parameter of `Open()`. It gets the question and
+  returns the answer as JSON text. It runs in the server thread, so it must not touch
+  the GUI and whatever it shares with the main thread has to be protected.
+- `close()` saves and returns to OpenCPN.
 - `t(text)` translates a text of the page.
 
 `alert()`, `confirm()` and file inputs do not work in the web view of OpenCPN.

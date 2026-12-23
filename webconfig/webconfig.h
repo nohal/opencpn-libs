@@ -37,6 +37,11 @@ namespace webconfig {
 /// Called on the main thread with the edited values as JSON text
 using SaveCallback = std::function<void(const std::string&)>;
 
+/// Answers a question asked by the extra JavaScript. Receives and returns JSON
+/// text. Called on the server thread while OpenCPN may be running, must not
+/// touch the GUI nor throw.
+using QueryCallback = std::function<std::string(const std::string&)>;
+
 /// Serves a configuration page generated from a JSON description on the
 /// loopback interface and shows it in the web view of OpenCPN for Android.
 ///
@@ -55,9 +60,10 @@ public:
     /// \param form Description of the form, JSON text in UTF-8
     /// \param extra_js JavaScript with additional controls, may be empty
     /// \param on_save Receiver of the edited values, may be called repeatedly
+    /// \param on_query Answers webconfig.query() of the extra JavaScript
     /// \return false if the page can't be shown
     bool Open(const std::string& form, const std::string& extra_js,
-        SaveCallback on_save);
+        SaveCallback on_save, QueryCallback on_query = {});
 
     /// Start serving the page without showing it. Replaces the page served
     /// before.
@@ -65,9 +71,10 @@ public:
     /// \param form Description of the form, JSON text in UTF-8
     /// \param extra_js JavaScript with additional controls, may be empty
     /// \param on_save Receiver of the edited values, may be called repeatedly
+    /// \param on_query Answers webconfig.query() of the extra JavaScript
     /// \return URL of the page, empty on failure
     std::string Start(const std::string& form, const std::string& extra_js,
-        SaveCallback on_save);
+        SaveCallback on_save, QueryCallback on_query = {});
 
     /// Stop serving the page
     void Stop();
@@ -88,6 +95,8 @@ private:
         std::string saved;
         /// Receiver of the edited values
         SaveCallback on_save;
+        /// Answers questions of the extra JavaScript, may be empty
+        QueryCallback on_query;
     };
 
     /// Accept connections until stopped, runs in the server thread

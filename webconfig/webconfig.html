@@ -142,6 +142,7 @@ const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
   const status = () => {
     const dirty = text() !== saved;
     $('#save').disabled = $('#discard').disabled = !dirty;
+    if (form.autosave) return;
     $('#close').textContent = W.t(dirty ? 'Save and close' : 'Close');
     $('footer .dim').textContent = dirty ? W.t('Unsaved changes') : message;
   };
@@ -165,7 +166,12 @@ const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
       $('footer .dim').textContent = W.t('Could not save, please return to OpenCPN and try again.');
     }
   };
-  const close = async () => {
+  W.query = async (question) => {
+    const r = await fetch('query', { method: 'POST', body: JSON.stringify(question) });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  };
+  const close = W.close = async () => {
     await save();
     if (text() !== saved) return; // Could not save
     const r = await fetch('close', { method: 'POST' }).catch(() => null);
@@ -276,7 +282,7 @@ const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
       }
     }
     return el(f.type === 'bool' ? 'label' : 'div', { className: `row ${f.type}` },
-      el('span', { className: 'label' }, f.label),
+      f.label ? el('span', { className: 'label' }, f.label) : null,
       el('span', { className: 'control' }, controls));
   };
 
@@ -327,6 +333,8 @@ const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
     saved = text();
     $('#save').textContent = W.t('Save');
     $('#discard').textContent = W.t('Discard');
+    $('#close').textContent = W.t('Close');
+    $('#save').hidden = $('#discard').hidden = !!form.autosave;
     $('#save').onclick = save;
     $('#close').onclick = close;
     $('#discard').onclick = () => {
@@ -336,6 +344,7 @@ const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
     // Numbers and colors get checked when their field is left, but tapping Save has
     // to work already while typing
     $('main').addEventListener('input', () => {
+      if (form.autosave) return;
       $('#save').disabled = $('#discard').disabled = false;
       $('#close').textContent = W.t('Save and close');
       $('footer .dim').textContent = W.t('Unsaved changes');

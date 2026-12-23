@@ -207,8 +207,8 @@ void WebConfig::Stop()
     }
 }
 
-std::string WebConfig::Start(
-    const std::string& form, const std::string& extra_js, SaveCallback on_save)
+std::string WebConfig::Start(const std::string& form,
+    const std::string& extra_js, SaveCallback on_save, QueryCallback on_query)
 {
     Stop();
     const int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -227,7 +227,7 @@ std::string WebConfig::Start(
     }
     std::random_device random;
     Session session { "/", form, extra_js, Strings(), "null",
-        std::move(on_save) };
+        std::move(on_save), std::move(on_query) };
     for (int i = 0; i < 32; ++i) {
         session.prefix += "0123456789abcdef"[random() % 16];
     }
@@ -239,10 +239,11 @@ std::string WebConfig::Start(
     return url;
 }
 
-bool WebConfig::Open(
-    const std::string& form, const std::string& extra_js, SaveCallback on_save)
+bool WebConfig::Open(const std::string& form, const std::string& extra_js,
+    SaveCallback on_save, QueryCallback on_query)
 {
-    const std::string url = Start(form, extra_js, std::move(on_save));
+    const std::string url
+        = Start(form, extra_js, std::move(on_save), std::move(on_query));
     if (url.empty()) {
         return false;
     }
@@ -373,6 +374,9 @@ void WebConfig::Handle(int fd, Session& session)
         const SaveCallback on_save = session.on_save;
         CallAfter([on_save, body]() { on_save(body); });
         Reply(fd, "200 OK", "text/plain", "");
+    } else if (session.on_query && is("POST", "query")) {
+        Reply(fd, "200 OK", "application/json",
+            session.on_query(in.substr(header, total - header)));
     } else if (is("POST", "close")) {
         Reply(fd, ReturnToOpenCPN() ? "200 OK" : "501 Not Implemented",
             "text/plain", "");
