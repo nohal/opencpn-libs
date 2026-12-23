@@ -1,9 +1,10 @@
-# webconfig
+# webui
 
-Touch friendly configuration page for plugins on Android, where the wxQt dialogs
-are hard to use. The plugin describes its settings as JSON, the library serves a
-page generated from it on the loopback interface and opens it in the web view of
-OpenCPN. The plugin gets the edited values back as JSON.
+Touch friendly pages for plugins on Android, where the wxQt dialogs are hard to use.
+Made for settings, but a page may also be any other part of the user interface, for
+example a search. The plugin describes the page as JSON, the library serves it on the
+loopback interface and opens it in the web view of OpenCPN. The plugin gets the edited
+values back as JSON and may answer questions while the page is open.
 
 Works on Android. Builds also on Linux, where the page opens in the default
 browser, for tests and development.
@@ -12,15 +13,15 @@ browser, for tests and development.
 
 In CMake, for Android after the inclusion of `AndroidLibs`:
 
-    add_subdirectory("${CMAKE_SOURCE_DIR}/opencpn-libs/webconfig")
-    target_link_libraries(${PACKAGE_NAME} ocpn::webconfig)
+    add_subdirectory("${CMAKE_SOURCE_DIR}/opencpn-libs/webui")
+    target_link_libraries(${PACKAGE_NAME} ocpn::webui)
 
-In the plugin, with `webconfig::WebConfig m_webconfig;` as a member:
+In the plugin, with `webui::Page m_page;` as a member:
 
     void my_pi::ShowPreferencesDialog(wxWindow* parent)
     {
     #ifdef __ANDROID__
-        if (m_webconfig.Open(FormJson(), "", [this](const std::string& values) {
+        if (m_page.Open(FormJson(), "", [this](const std::string& values) {
                 Apply(values); // Edited values, always validate them
                 SaveConfig();
             })) {
@@ -36,7 +37,7 @@ In the plugin, with `webconfig::WebConfig m_webconfig;` as a member:
   anything the callback uses.
 - All texts are UTF-8. Use any JSON library.
 - To get the texts of the page translated, add
-  `opencpn-libs/webconfig/webconfig.cpp` to `po/POTFILES.in`.
+  `opencpn-libs/webui/webui.cpp` to `po/POTFILES.in`.
 
 The _Close_ button returns to OpenCPN, _Save and close_ if there are changes. The
 page saves also when the user leaves it another way, as the Back button of Android
@@ -97,8 +98,8 @@ Optional parts of the form:
 
 `extra_js`, the second parameter of `Open()`, may add field types and nothing else:
 
-    webconfig.types.shout = (field, item, change) =>
-      webconfig.el('input', { value: item[field.key],
+    webui.types.shout = (field, item, change) =>
+      webui.el('input', { value: item[field.key],
         onchange: (e) => change(e.target.value.toUpperCase()) });
 
 - `types.<name>(field, item, change)` returns an element or an array of them.

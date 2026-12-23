@@ -1,7 +1,7 @@
 /******************************************************************************
  *
  * Project:  OpenCPN plugin libraries
- * Purpose:  Touch friendly configuration page for plugins on Android
+ * Purpose:  Touch friendly pages for plugins on Android
  * Author:   Pavel Kalian
  *
  ******************************************************************************
@@ -21,7 +21,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
-#include "webconfig.h"
+#include "webui.h"
 
 #include <algorithm>
 #include <chrono>
@@ -44,9 +44,9 @@
 #endif
 #include <wx/intl.h>
 
-namespace webconfig {
+namespace webui {
 
-/// The page, generated from webconfig.html
+/// The page, generated from webui.html
 extern const char* const kPage;
 
 namespace {
@@ -197,9 +197,9 @@ namespace {
 
 } // namespace
 
-WebConfig::~WebConfig() { Stop(); }
+Page::~Page() { Stop(); }
 
-void WebConfig::Stop()
+void Page::Stop()
 {
     m_stop = true;
     if (m_thread.joinable()) {
@@ -207,8 +207,8 @@ void WebConfig::Stop()
     }
 }
 
-std::string WebConfig::Start(const std::string& form,
-    const std::string& extra_js, SaveCallback on_save, QueryCallback on_query)
+std::string Page::Start(const std::string& form, const std::string& extra_js,
+    SaveCallback on_save, QueryCallback on_query)
 {
     Stop();
     const int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
@@ -235,11 +235,11 @@ std::string WebConfig::Start(const std::string& form,
     const std::string url = "http://127.0.0.1:"
         + std::to_string(ntohs(addr.sin_port)) + session.prefix;
     m_stop = false;
-    m_thread = std::thread(&WebConfig::Serve, this, fd, std::move(session));
+    m_thread = std::thread(&Page::Serve, this, fd, std::move(session));
     return url;
 }
 
-bool WebConfig::Open(const std::string& form, const std::string& extra_js,
+bool Page::Open(const std::string& form, const std::string& extra_js,
     SaveCallback on_save, QueryCallback on_query)
 {
     const std::string url
@@ -279,7 +279,7 @@ bool WebConfig::Open(const std::string& form, const std::string& extra_js,
     return false;
 }
 
-bool WebConfig::WaitReadable(int fd, int timeout_ms) const
+bool Page::WaitReadable(int fd, int timeout_ms) const
 {
     for (int waited = 0; !m_stop && waited < timeout_ms; waited += kSliceMs) {
         pollfd p { fd, POLLIN, 0 };
@@ -291,7 +291,7 @@ bool WebConfig::WaitReadable(int fd, int timeout_ms) const
     return false;
 }
 
-void WebConfig::Serve(int listener, Session session)
+void Page::Serve(int listener, Session session)
 {
     while (!m_stop) {
         if (!WaitReadable(listener, kTimeoutMs)) {
@@ -321,7 +321,7 @@ void WebConfig::Serve(int listener, Session session)
     close(listener);
 }
 
-void WebConfig::Handle(int fd, Session& session)
+void Page::Handle(int fd, Session& session)
 {
     std::string in;
     char buf[16 * 1024];
@@ -385,4 +385,4 @@ void WebConfig::Handle(int fd, Session& session)
     }
 }
 
-} // namespace webconfig
+} // namespace webui

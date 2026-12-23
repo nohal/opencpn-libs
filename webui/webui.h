@@ -1,7 +1,7 @@
 /******************************************************************************
  *
  * Project:  OpenCPN plugin libraries
- * Purpose:  Touch friendly configuration page for plugins on Android
+ * Purpose:  Touch friendly pages for plugins on Android
  * Author:   Pavel Kalian
  *
  ******************************************************************************
@@ -21,8 +21,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  ******************************************************************************/
 
-#ifndef _OCPN_WEBCONFIG_H_
-#define _OCPN_WEBCONFIG_H_
+#ifndef _OCPN_WEBUI_H_
+#define _OCPN_WEBUI_H_
 
 #include <atomic>
 #include <functional>
@@ -31,8 +31,8 @@
 
 #include <wx/event.h>
 
-/// Shared configuration page library, see README.md for the form format
-namespace webconfig {
+/// Touch friendly pages for plugins, see README.md for the form format
+namespace webui {
 
 /// Called on the main thread with the edited values as JSON text
 using SaveCallback = std::function<void(const std::string&)>;
@@ -42,25 +42,25 @@ using SaveCallback = std::function<void(const std::string&)>;
 /// touch the GUI nor throw.
 using QueryCallback = std::function<std::string(const std::string&)>;
 
-/// Serves a configuration page generated from a JSON description on the
+/// Serves a page generated from a JSON description on the
 /// loopback interface and shows it in the web view of OpenCPN for Android.
 ///
 /// OpenCPN is paused while the page is shown, so everything the page needs is
 /// handed over before it opens and served from a separate thread.
-class WebConfig : public wxEvtHandler {
+class Page : public wxEvtHandler {
 public:
     /// Constructor
-    WebConfig() = default;
+    Page() = default;
 
     /// Destructor, stops the server and drops saves not delivered yet
-    ~WebConfig() override;
+    ~Page() override;
 
     /// Start serving the page and show it to the user. Returns immediately.
     ///
     /// \param form Description of the form, JSON text in UTF-8
     /// \param extra_js JavaScript with additional controls, may be empty
     /// \param on_save Receiver of the edited values, may be called repeatedly
-    /// \param on_query Answers webconfig.query() of the extra JavaScript
+    /// \param on_query Answers webui.query() of the extra JavaScript
     /// \return false if the page can't be shown
     bool Open(const std::string& form, const std::string& extra_js,
         SaveCallback on_save, QueryCallback on_query = {});
@@ -71,7 +71,7 @@ public:
     /// \param form Description of the form, JSON text in UTF-8
     /// \param extra_js JavaScript with additional controls, may be empty
     /// \param on_save Receiver of the edited values, may be called repeatedly
-    /// \param on_query Answers webconfig.query() of the extra JavaScript
+    /// \param on_query Answers webui.query() of the extra JavaScript
     /// \return URL of the page, empty on failure
     std::string Start(const std::string& form, const std::string& extra_js,
         SaveCallback on_save, QueryCallback on_query = {});
@@ -124,6 +124,6 @@ private:
     std::atomic<bool> m_stop { false };
 };
 
-} // namespace webconfig
+} // namespace webui
 
-#endif // _OCPN_WEBCONFIG_H_
+#endif // _OCPN_WEBUI_H_

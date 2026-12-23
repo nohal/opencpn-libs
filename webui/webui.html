@@ -104,9 +104,9 @@ dialog h2 { margin: 0 0 12px; font-size: 20px; }
 <script>
 'use strict';
 // The interface for the extra JavaScript of plugins, see README.md
-const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
+const webui = window.webui = { types: {}, fieldsFor: null, data: {} };
 (() => {
-  const W = webconfig;
+  const W = webui;
   const $ = (s) => document.querySelector(s);
   let form, strings, saved, message = '';
   let path = []; // [{ field, index }], the list items we are in

@@ -1,0 +1,5 @@
+// Generated from webui.html, do not edit
+namespace webui {
+extern const char* const kPage;
+const char* const kPage = R"WEBUI(@WEBUI_PAGE@)WEBUI";
+} // namespace webui
