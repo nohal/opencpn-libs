@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title></title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3f4f6; --card: #fff; --text: #15181d; --dim: #5b6470;
+  --line: #d9dde3; --accent: #0b5cad; --on-accent: #fff; --danger: #b3261e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101316; --card: #1b2025; --text: #e8eaed; --dim: #a0a8b2;
+    --line: #333a42; --accent: #8abfff; --on-accent: #08243f; --danger: #ffb4ab;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 17px/1.4 system-ui, sans-serif; overflow-wrap: anywhere;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
+}
+header {
+  position: sticky; top: 0; z-index: 1; background: var(--bg);
+  display: flex; align-items: center; gap: 8px; min-height: 60px;
+  padding: 6px 12px; border-bottom: 1px solid var(--line);
+}
+h1 { flex: 1; margin: 0; font-size: 21px; }
+h2 { margin: 24px 4px 8px; font-size: 17px; }
+main { max-width: 720px; margin: 0 auto; padding: 12px 12px 120px; }
+.card {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 12px; overflow: hidden;
+}
+.row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  min-height: 60px; padding: 8px 14px;
+}
+.row + .row { border-top: 1px solid var(--line); }
+.row > .label { flex: 1 1 200px; }
+.row > .control { flex: 1 1 260px; display: flex; gap: 8px; min-width: 0; }
+.row.bool { flex-wrap: nowrap; }
+.row.bool > .control { flex: none; }
+.dim { color: var(--dim); font-size: 15px; }
+.info { white-space: pre-wrap; }
+button, input, select {
+  font: inherit; color: inherit; min-height: 48px; min-width: 48px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
+  padding: 0 12px;
+}
+input:not([type=checkbox]):not([type=color]), select {
+  flex: 1; width: 100%; min-width: 0;
+}
+input[type=checkbox] { width: 28px; min-width: 28px; accent-color: var(--accent); }
+input[type=color] { flex: none; width: 64px; padding: 4px; }
+button { cursor: pointer; }
+button:disabled { opacity: .35; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 1px;
+}
+.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.danger { color: var(--danger); }
+.item { display: flex; gap: 6px; padding: 6px; }
+.item + .item { border-top: 1px solid var(--line); }
+.open {
+  flex: 1; min-width: 0; text-align: left; border: 0; background: none;
+  padding: 6px 8px;
+}
+.item > .open { display: flex; align-items: center; }
+.item > .open > :first-child { flex: 1; }
+.item > .open::after { content: '›'; color: var(--dim); font-size: 24px; padding: 0 6px; }
+.wide { width: 100%; margin-top: 10px; }
+footer {
+  position: fixed; left: 0; right: 0; bottom: 0; background: var(--card);
+  border-top: 1px solid var(--line); display: flex; gap: 10px;
+  align-items: center; justify-content: flex-end;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+}
+footer .dim { flex: 1; }
+dialog {
+  width: min(680px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
+  padding: 16px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--card); color: var(--text); overflow: auto;
+}
+dialog::backdrop { background: rgba(0, 0, 0, .5); }
+dialog h2 { margin: 0 0 12px; font-size: 20px; }
+.buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<header></header>
+<main></main>
+<footer>
+  <span class="dim" role="status"></span>
+  <button id="discard"></button>
+  <button id="save" class="primary"></button>
+</footer>
+<script>
+'use strict';
+// The interface for the extra JavaScript of plugins, see README.md
+const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
+(() => {
+  const W = webconfig;
+  const $ = (s) => document.querySelector(s);
+  let form, strings, saved, message = '';
+  let path = []; // [{ field, index }], the list items we are in
+  const tops = []; // Scroll position of the screens above
+
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  W.t = (s) => strings[s] || s;
+
+  // Create an element. Children which are not elements are added as text, never
+  // as HTML, they may come from the network.
+  W.el = (tag, props, ...children) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k in e) e[k] = v; else e.setAttribute(k, v);
+    }
+    e.append(...children.flat().filter((c) => c !== null && c !== undefined));
+    return e;
+  };
+  const el = W.el;
+
+  // Modal dialog. buttons: [[label, class, function], ...], all of them close it
+  W.dialog = (title, content, buttons) => {
+    const d = el('dialog', {}, el('h2', {}, title), content,
+      el('div', { className: 'buttons' }, buttons.map(([label, cls, fn]) =>
+        el('button', { className: cls, onclick: () => { d.close(); fn && fn(); } }, label))));
+    d.onclose = () => d.remove();
+    document.body.append(d);
+    d.showModal();
+    return d;
+  };
+
+  const text = () => JSON.stringify(form.values);
+  const status = () => {
+    const dirty = text() !== saved;
+    $('#save').disabled = $('#discard').disabled = !dirty;
+    $('footer .dim').textContent = dirty ? W.t('Unsaved changes') : message;
+  };
+  // Values keep the type they have in the configuration
+  const set = (item, key, v) => {
+    item[key] = typeof item[key] === 'string' ? String(v) : v;
+    status();
+  };
+  const save = async () => {
+    // Commit the field being edited
+    if (document.activeElement.tagName === 'INPUT') document.activeElement.blur();
+    const body = text();
+    if (body === saved) return status();
+    try {
+      const r = await fetch('save', { method: 'POST', body });
+      if (!r.ok) throw new Error(r.status);
+      saved = body;
+      message = W.t('Saved. Press Back to return to OpenCPN.');
+      status();
+    } catch (e) {
+      $('footer .dim').textContent = W.t('Could not save, please return to OpenCPN and try again.');
+    }
+  };
+
+  const number = (f, item) => {
+    const input = el('input', { type: 'number', value: item[f.key], step: 'any' });
+    if ('min' in f) input.min = f.min;
+    if ('max' in f) input.max = f.max;
+    const step = f.step || 1;
+    const apply = (v) => {
+      if (!Number.isFinite(v)) v = Number(item[f.key]) || 0;
+      if ('min' in f) v = Math.max(f.min, v);
+      if ('max' in f) v = Math.min(f.max, v);
+      if (Number.isInteger(step)) v = Math.round(v);
+      v = Number(v.toFixed(6)); // 0.1 + 0.2
+      input.value = v;
+      set(item, f.key, v);
+    };
+    input.onchange = () => apply(input.value === '' ? NaN : Number(input.value));
+    const by = (d) => el('button', { 'aria-label': `${f.label} ${d < 0 ? '−' : '+'}`,
+      onclick: () => apply(Number(input.value) + d) }, d < 0 ? '−' : '+');
+    return [by(-step), input, by(step)];
+  };
+
+  // Field types: (field, item, set) => element or array of elements
+  Object.assign(W.types, {
+    text: (f, item, change) => el('input', { type: 'text', value: item[f.key] ?? '',
+      autocapitalize: 'off', spellcheck: false,
+      oninput: (e) => change(e.target.value) }),
+    bool: (f, item, change) => el('input', { type: 'checkbox', checked: !!item[f.key],
+      onchange: (e) => change(e.target.checked) }),
+    number,
+    choice: (f, item, change) => {
+      const options = f.options.map((o, i) => typeof o === 'object' ? o : { value: i, label: o });
+      const s = el('select', { onchange: () => change(options[s.selectedIndex].value) },
+        options.map((o) => el('option', {}, o.label)));
+      s.selectedIndex = options.findIndex((o) => String(o.value) === String(item[f.key]));
+      return s;
+    },
+    color: (f, item, change) => {
+      const hex = /^#[0-9a-f]{6}$/i;
+      const valid = (v) => hex.test(v) ? v.toLowerCase() : '#000000';
+      const pick = el('input', { type: 'color', value: valid(item[f.key]),
+        oninput: () => { code.value = pick.value.toUpperCase(); change(code.value); } });
+      const code = el('input', { type: 'text', value: item[f.key], maxLength: 7,
+        spellcheck: false, onchange: () => {
+          if (hex.test(code.value)) { pick.value = valid(code.value); change(code.value); }
+          else code.value = item[f.key];
+        } });
+      return [pick, code];
+    },
+    info: (f, item) => el('div', { className: 'info' }, String(item[f.key] ?? '')),
+  });
+
+  const variantOf = (f, item) => f.variants && f.variants[item[f.variant]];
+  const nameOf = (f, item) => String(item[f.title] || '') || W.t('Unnamed');
+  const fieldsOf = (f, item) => {
+    const v = variantOf(f, item);
+    const fields = [...(f.fields || []), ...(v ? v.fields : [])];
+    return W.fieldsFor ? W.fieldsFor(fields, item, f) : fields;
+  };
+
+  const list = (f, parent) => {
+    const items = parent[f.key] || (parent[f.key] = []);
+    const add = (defaults) => {
+      items.push(clone(defaults || {}));
+      status();
+      go([...path, { field: f, index: items.length - 1 }]);
+    };
+    const chooseVariant = () => {
+      const d = W.dialog(f.add, Object.values(f.variants).map((v) =>
+        el('button', { className: 'wide', onclick: () => { d.close(); add(v.defaults); } }, v.label)),
+      [[W.t('Cancel'), '']]);
+    };
+    const move = (i, by) => {
+      items.splice(i + by, 0, items.splice(i, 1)[0]);
+      status();
+      render();
+    };
+    return el('section', {}, el('h2', {}, f.label),
+      el('div', { className: 'card' }, items.length ? items.map((item, i) => {
+        const v = variantOf(f, item);
+        const name = nameOf(f, item);
+        return el('div', { className: 'item' },
+          el('button', { className: 'open', onclick: () => go([...path, { field: f, index: i }]) },
+            el('div', {}, name, v ? el('div', { className: 'dim' }, v.label) : null)),
+          f.reorder ? [
+            el('button', { disabled: i === 0, 'aria-label': `${W.t('Move up')}: ${name}`,
+              onclick: () => move(i, -1) }, '↑'),
+            el('button', { disabled: i === items.length - 1, 'aria-label': `${W.t('Move down')}: ${name}`,
+              onclick: () => move(i, 1) }, '↓')] : []);
+      }) : el('div', { className: 'row dim' }, W.t('Nothing here yet'))),
+      f.add ? el('button', { className: 'wide',
+        onclick: () => f.variants ? chooseVariant() : add(f.defaults) }, f.add) : null);
+  };
+
+  const row = (f, item) => {
+    const change = (v) => set(item, f.key, v);
+    const make = W.types[f.type] || W.types.info;
+    const controls = [make(f, item, change)].flat();
+    if (f.type !== 'bool') {
+      for (const c of controls) {
+        if (/INPUT|SELECT/.test(c.tagName) && !c.ariaLabel) c.setAttribute('aria-label', f.label);
+      }
+    }
+    return el(f.type === 'bool' ? 'label' : 'div', { className: `row ${f.type}` },
+      el('span', { className: 'label' }, f.label),
+      el('span', { className: 'control' }, controls));
+  };
+
+  // The item shown, with the list and array it belongs to
+  const current = () => path.reduce(({ item }, { field, index }) => {
+    const items = item[field.key];
+    return { field, index, items, item: items[index] };
+  }, { item: form.values });
+
+  const render = () => {
+    const { field, index, items, item } = current();
+    const fields = field ? fieldsOf(field, item) : form.fields;
+    const v = field && variantOf(field, item);
+    document.title = form.title;
+    $('header').replaceChildren(...[
+      field ? el('button', { 'aria-label': W.t('Back'), onclick: () => go(path.slice(0, -1)) }, '←') : null,
+      el('h1', {}, field ? nameOf(field, item) : form.title),
+      field && field.add ? el('button', { className: 'danger', onclick: () => W.dialog(
+        `${W.t('Delete')} ${nameOf(field, item)}?`, '',
+        [[W.t('Cancel'), ''], [W.t('Delete'), 'danger', () => {
+          items.splice(index, 1);
+          status();
+          go(path.slice(0, -1));
+        }]]) }, W.t('Delete')) : null].filter(Boolean));
+    const rows = fields.filter((f) => f.type !== 'list').map((f) => row(f, item));
+    $('main').replaceChildren(...[
+      v ? el('p', { className: 'dim' }, v.label) : null,
+      rows.length ? el('div', { className: 'card' }, rows) : null,
+      ...fields.filter((f) => f.type === 'list').map((f) => list(f, item))].filter(Boolean));
+    status();
+  };
+  W.refresh = () => { const y = scrollY; render(); scrollTo(0, y); };
+  const go = (p) => {
+    // Return to the position in the list we came from
+    const top = p.length < path.length ? tops[p.length] : 0;
+    tops[path.length] = scrollY;
+    path = p;
+    render();
+    scrollTo(0, top || 0);
+  };
+
+  const load = async () => {
+    let values; // Saved before the page got reloaded
+    [form, strings, values] = await Promise.all(['form.json', 'strings.json', 'saved.json'].map(
+      (u) => fetch(u).then((r) => r.json())));
+    form.values = values || form.values;
+    W.data = form.data || {};
+    saved = text();
+    $('#save').textContent = W.t('Save');
+    $('#discard').textContent = W.t('Discard');
+    $('#save').onclick = save;
+    $('#discard').onclick = () => {
+      form.values = JSON.parse(saved);
+      go([]);
+    };
+    // Numbers and colors get checked when their field is left, but tapping Save has
+    // to work already while typing
+    $('main').addEventListener('input', () => {
+      $('#save').disabled = $('#discard').disabled = false;
+      $('footer .dim').textContent = W.t('Unsaved changes');
+    });
+    // The Back button of Android closes the page from any screen
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') save();
+    });
+    let item = form.values;
+    let fields = form.fields;
+    for (const index of form.open || []) {
+      const field = fields.find((f) => f.type === 'list');
+      const next = field && (item[field.key] || [])[index];
+      if (!next) break;
+      path.push({ field, index });
+      item = next;
+      fields = fieldsOf(field, item);
+    }
+    render();
+  };
+  // After the extra script had its chance to register
+  addEventListener('load', load);
+})();
+</script>
+<script src="extra.js"></script>
+</body>
+</html>

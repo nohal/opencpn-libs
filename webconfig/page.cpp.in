@@ -1,0 +1,5 @@
+// Generated from webconfig.html, do not edit
+namespace webconfig {
+extern const char* const kPage;
+const char* const kPage = R"WEBCONFIG(@WEBCONFIG_PAGE@)WEBCONFIG";
+} // namespace webconfig
