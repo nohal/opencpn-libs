@@ -80,6 +80,7 @@ namespace {
         };
         add("Back", _("Back"));
         add("Cancel", _("Cancel"));
+        add("Close", _("Close"));
         add("Could not save, please return to OpenCPN and try again.",
             _("Could not save, please return to OpenCPN and try again."));
         add("Delete", _("Delete"));
@@ -87,9 +88,11 @@ namespace {
         add("Move down", _("Move down"));
         add("Move up", _("Move up"));
         add("Nothing here yet", _("Nothing here yet"));
+        add("Press Back to return to OpenCPN.",
+            _("Press Back to return to OpenCPN."));
         add("Save", _("Save"));
-        add("Saved. Press Back to return to OpenCPN.",
-            _("Saved. Press Back to return to OpenCPN."));
+        add("Save and close", _("Save and close"));
+        add("Saved", _("Saved"));
         add("Unnamed", _("Unnamed"));
         add("Unsaved changes", _("Unsaved changes"));
         return json + "}";
@@ -122,6 +125,59 @@ namespace {
         }
     }
 
+#ifdef __ANDROID__
+    /// Clear a pending Java exception
+    ///
+    /// \return true if there was one
+    bool ClearException()
+    {
+        QAndroidJniEnvironment env;
+        if (!env->ExceptionCheck()) {
+            return false;
+        }
+        env->ExceptionClear();
+        return true;
+    }
+
+    /// Get the main window of OpenCPN
+    ///
+    /// \return The Java object, may be invalid
+    QAndroidJniObject MainActivity()
+    {
+        return QAndroidJniObject::callStaticObjectMethod(
+            "org/qtproject/qt5/android/QtNative", "activity",
+            "()Landroid/app/Activity;");
+    }
+#endif
+
+    /// Close the web view by bringing the main window of OpenCPN, which is
+    /// below it, to the front. The page itself has no way to do it.
+    ///
+    /// \return false if not possible
+    bool ReturnToOpenCPN()
+    {
+#ifdef __ANDROID__
+        const QAndroidJniObject activity = MainActivity();
+        if (activity.isValid()) {
+            const QAndroidJniObject intent("android/content/Intent");
+            const QAndroidJniObject cls
+                = activity.callObjectMethod("getClass", "()Ljava/lang/Class;");
+            intent.callObjectMethod("setClass",
+                "(Landroid/content/Context;Ljava/lang/Class;)"
+                "Landroid/content/Intent;",
+                activity.object(), cls.object());
+            // FLAG_ACTIVITY_CLEAR_TOP | FLAG_ACTIVITY_SINGLE_TOP
+            intent.callObjectMethod("setFlags", "(I)Landroid/content/Intent;",
+                jint(0x04000000 | 0x20000000));
+            activity.callMethod<void>("startActivity",
+                "(Landroid/content/Intent;)V", intent.object());
+            return !ClearException();
+        }
+        ClearException();
+#endif
+        return false;
+    }
+
     /// Get the length of the body announced by a request header
     ///
     /// \param header The header including the final empty line
@@ -139,7 +195,7 @@ namespace {
         return 0;
     }
 
-}
+} // namespace
 
 WebConfig::~WebConfig() { Stop(); }
 
@@ -193,11 +249,7 @@ bool WebConfig::Open(
 #ifdef __ANDROID__
     // Start the web view of OpenCPN with a plain intent. The Java methods and
     // C++ functions wrapping it differ between OpenCPN 5.14.0 and 5.14.2.
-    QAndroidJniEnvironment env;
-    const QAndroidJniObject activity
-        = QAndroidJniObject::callStaticObjectMethod(
-            "org/qtproject/qt5/android/QtNative", "activity",
-            "()Landroid/app/Activity;");
+    const QAndroidJniObject activity = MainActivity();
     if (activity.isValid()) {
         const auto str = [](const std::string& s) {
             return QAndroidJniObject::fromString(QString::fromStdString(s));
@@ -212,13 +264,11 @@ bool WebConfig::Open(
             str("SelectedURL").object(), str(url).object());
         activity.callMethod<void>(
             "startActivity", "(Landroid/content/Intent;)V", intent.object());
-        if (!env->ExceptionCheck()) {
+        if (!ClearException()) {
             return true;
         }
     }
-    if (env->ExceptionCheck()) {
-        env->ExceptionClear();
-    }
+    ClearException();
 #else
     if (wxLaunchDefaultBrowser(wxString::FromUTF8(url.c_str()))) {
         return true;
@@ -323,6 +373,9 @@ void WebConfig::Handle(int fd, Session& session)
         const SaveCallback on_save = session.on_save;
         CallAfter([on_save, body]() { on_save(body); });
         Reply(fd, "200 OK", "text/plain", "");
+    } else if (is("POST", "close")) {
+        Reply(fd, ReturnToOpenCPN() ? "200 OK" : "501 Not Implemented",
+            "text/plain", "");
     } else {
         Reply(fd, "404 Not Found", "text/plain", "");
     }

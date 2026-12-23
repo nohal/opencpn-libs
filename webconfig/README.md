@@ -38,8 +38,9 @@ In the plugin, with `webconfig::WebConfig m_webconfig;` as a member:
 - To get the texts of the page translated, add
   `opencpn-libs/webconfig/webconfig.cpp` to `po/POTFILES.in`.
 
-The page saves also when the user leaves it, as the Back button of Android closes
-it from any screen. Unwanted changes are reverted with the _Discard_ button.
+The _Close_ button returns to OpenCPN, _Save and close_ if there are changes. The
+page saves also when the user leaves it another way, as the Back button of Android
+closes it from any screen. Unwanted changes are reverted with the _Discard_ button.
 
 ## The form
 

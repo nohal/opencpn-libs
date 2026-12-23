@@ -75,11 +75,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .wide { width: 100%; margin-top: 10px; }
 footer {
   position: fixed; left: 0; right: 0; bottom: 0; background: var(--card);
-  border-top: 1px solid var(--line); display: flex; gap: 10px;
+  border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 10px;
   align-items: center; justify-content: flex-end;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
 }
-footer .dim { flex: 1; }
+/* On its own line if the buttons leave no space for it */
+footer .dim { flex: 1 1 8em; }
+footer .dim:empty { flex-basis: 0; }
 dialog {
   width: min(680px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
   padding: 16px; border: 1px solid var(--line); border-radius: 14px;
@@ -96,7 +98,8 @@ dialog h2 { margin: 0 0 12px; font-size: 20px; }
 <footer>
   <span class="dim" role="status"></span>
   <button id="discard"></button>
-  <button id="save" class="primary"></button>
+  <button id="save"></button>
+  <button id="close" class="primary"></button>
 </footer>
 <script>
 'use strict';
@@ -139,6 +142,7 @@ const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
   const status = () => {
     const dirty = text() !== saved;
     $('#save').disabled = $('#discard').disabled = !dirty;
+    $('#close').textContent = W.t(dirty ? 'Save and close' : 'Close');
     $('footer .dim').textContent = dirty ? W.t('Unsaved changes') : message;
   };
   // Values keep the type they have in the configuration
@@ -155,11 +159,19 @@ const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
       const r = await fetch('save', { method: 'POST', body });
       if (!r.ok) throw new Error(r.status);
       saved = body;
-      message = W.t('Saved. Press Back to return to OpenCPN.');
+      message = W.t('Saved');
       status();
     } catch (e) {
       $('footer .dim').textContent = W.t('Could not save, please return to OpenCPN and try again.');
     }
+  };
+  const close = async () => {
+    await save();
+    if (text() !== saved) return; // Could not save
+    const r = await fetch('close', { method: 'POST' }).catch(() => null);
+    if (r && r.ok) return;
+    window.close(); // Works only in some desktop browsers
+    $('footer .dim').textContent = W.t('Press Back to return to OpenCPN.');
   };
 
   const number = (f, item) => {
@@ -316,6 +328,7 @@ const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
     $('#save').textContent = W.t('Save');
     $('#discard').textContent = W.t('Discard');
     $('#save').onclick = save;
+    $('#close').onclick = close;
     $('#discard').onclick = () => {
       form.values = JSON.parse(saved);
       go([]);
@@ -324,6 +337,7 @@ const webconfig = window.webconfig = { types: {}, fieldsFor: null, data: {} };
     // to work already while typing
     $('main').addEventListener('input', () => {
       $('#save').disabled = $('#discard').disabled = false;
+      $('#close').textContent = W.t('Save and close');
       $('footer .dim').textContent = W.t('Unsaved changes');
     });
     // The Back button of Android closes the page from any screen
